@@ -266,15 +266,15 @@ function detail(t){
       <div><div class="lbl">Aberta em</div><div class="mid">${fmtDate(t.created)}</div><div class="s">${na} ${na===1?'item':'itens'} N/A</div></div>
       <div><div class="lbl">Ocorrências</div><div class="mid" style="color:${issues?'var(--red)':'inherit'}">${issues}</div><div class="s">${issues ? 'reportadas nesta tarefa' : 'nada reportado'}</div></div>
     </div>
+    <div class="comment">
+      <label class="lbl" for="c-${t.id}">Comentários <span class="opt">(opcional)</span></label>
+      <textarea class="cbox" id="c-${t.id}" data-comment="${t.id}" placeholder="Anotações sobre a tarefa: combinados com o cliente, links, o que ficou para depois…">${esc(t.comment)}</textarea>
+    </div>
     <div class="checklist" id="checklist">
       ${secs.map(s => `<div class="csec">
         <div class="csec-h"><span class="lbl">${esc(s.name)}</span><span class="c">${s.items.filter(i=>i.st!=='todo').length}/${s.items.length}</span></div>
         ${s.items.map(it => itemRow(t, it)).join('')}
       </div>`).join('')}
-    </div>
-    <div class="comment">
-      <label class="lbl" for="c-${t.id}">Comentários <span class="opt">(opcional)</span></label>
-      <textarea class="cbox" id="c-${t.id}" data-comment="${t.id}" placeholder="Anotações sobre a tarefa: combinados com o cliente, links, o que ficou para depois…">${esc(t.comment)}</textarea>
     </div>
     <div class="dfoot">
       <span class="s">${p.tot - p.ok ? `Faltam ${p.tot - p.ok} ite${p.tot-p.ok===1?'m':'ns'} — marque como feito, N/A ou reporte` : 'Tudo conferido. Pode concluir.'}</span>
