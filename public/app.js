@@ -330,6 +330,7 @@ function viewHistorico(){
       <td class="num"><b>${h.dur ? fmtDur(h.dur) : '<span class="muted">sem cronômetro</span>'}</b>${h.wait ? `<span class="hwait" title="${esc(h.waitReason || 'Tempo suspensa, aguardando validação')}">+ ${fmtDur(h.wait)} suspensa</span>` : ''}</td>
       <td class="num">${h.done}/${h.total}${h.na ? ` <span class="muted">· ${h.na} N/A</span>` : ''}</td>
       <td>${h.issues.length ? h.issues.map(i => `<span class="chip-issue" title="${esc(i.text)}">${svg(UI.alert,13)}${esc(i.note || i.text)}</span>`).join('<br>') : '<span class="muted">—</span>'}</td>
+      <td class="hdel"><button class="iconbtn sm" data-act="hist-del" data-h="${esc(h.id)}" data-end="${h.end}" title="Excluir este registro do histórico">${svg(UI.trash,14)}</button></td>
     </tr>`).join('');
   return `
     <div class="kpis">
@@ -349,7 +350,7 @@ function viewHistorico(){
         <div class="box-h"><div><h3 class="sec-title">Tarefas concluídas</h3><div class="sec-sub">${H.length > 60 ? 'Mostrando as 60 mais recentes' : H.length + ' no período'}</div></div>
           ${hasDemo ? '<button class="btn ghost sm" data-act="clear-demo">Limpar dados de exemplo</button>' : ''}</div>
         ${H.length ? `<div class="tbl-wrap"><table class="htable">
-          <thead><tr><th>Tarefa</th><th>Concluída</th><th class="num">Duração</th><th class="num">Itens</th><th>Ocorrências</th></tr></thead>
+          <thead><tr><th>Tarefa</th><th>Concluída</th><th class="num">Duração</th><th class="num">Itens</th><th>Ocorrências</th><th></th></tr></thead>
           <tbody>${rows}</tbody></table></div>` : '<p class="muted" style="margin:18px 0 4px">Nenhuma tarefa concluída neste período.</p>'}
       </div>
     </div>`;
@@ -460,7 +461,7 @@ function conclude(t){
   toast(dur ? `Concluída em ${fmtDur(dur)} — salva no histórico` : 'Concluída (sem cronômetro) — salva no histórico');
 }
 
-let pendingDiscard = null;
+let pendingDiscard = null, pendingHistDel = null;
 document.addEventListener('click', e => {
   if(e.target.id === 'overlay'){ closeModal(); return; }
   const b = e.target.closest('[data-act]'); if(!b) return;
@@ -503,6 +504,20 @@ document.addEventListener('click', e => {
         if(it.st === 'issue') document.querySelector(`[data-note="${it.id}"]`)?.focus(); }
       return;
     case 'conclude': if(t) conclude(t); return;
+    case 'hist-del': {
+      const key = b.dataset.h + '|' + b.dataset.end;
+      if(pendingHistDel !== key){
+        pendingHistDel = key;
+        document.querySelectorAll('[data-act="hist-del"].confirm').forEach(x => x.classList.remove('confirm'));
+        b.classList.add('confirm');
+        toast('Clique de novo na lixeira para excluir este registro do histórico.');
+        setTimeout(() => { if(pendingHistDel === key){ pendingHistDel = null; b.classList.remove('confirm'); } }, 3500);
+        return;
+      }
+      pendingHistDel = null;
+      S.history = S.history.filter(h => !(String(h.id) === b.dataset.h && String(h.end) === b.dataset.end));
+      toast('Registro excluído do histórico.'); break;
+    }
     case 'discard':
       if(!t) return;
       if(pendingDiscard !== t.id){ pendingDiscard = t.id; toast('Clique de novo na lixeira para descartar (não entra no histórico).'); setTimeout(() => pendingDiscard = null, 3500); return; }

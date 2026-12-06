@@ -158,6 +158,9 @@ h1{font-family:var(--display);font-weight:400;font-size:46px;letter-spacing:.2px
 .htable td{padding:12px 10px;border-bottom:1px solid var(--line);font-size:13.5px}
 .htable .num{text-align:right;font-variant-numeric:tabular-nums}
 .htable b{font-weight:800}
+.htable td.hdel{width:44px;text-align:right;padding-left:0}
+.iconbtn.sm{width:30px;height:30px}
+.iconbtn.confirm,.iconbtn.confirm:hover{background:var(--red);border-color:var(--red);color:#fff}
 .chip-issue{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--red)}
 .demo-tag{font-size:9.5px;font-weight:800;letter-spacing:1px;color:var(--muted);border:1px solid var(--line-2);border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:1px}
 .box-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
