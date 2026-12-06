@@ -1,0 +1,493 @@
+/* =========================================================
+   Tipos de tarefa e checklists padrão
+   ========================================================= */
+const ICONS = {
+  criativo:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  campanha:'<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+  otimizacao:'<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+  pagina:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  publico:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  distribuicao:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>'
+};
+const UI = {
+  play:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
+  pause:'<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>'
+};
+const svg = (p, s=18, sw=2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+
+const TYPES = [
+  {id:'criativo', name:'Subir criativo', color:'#ec4f8a', sections:[
+    ['Preparação',[
+      'Verificar se a planilha de criativos está preenchida corretamente',
+      'Verificar se tem criativos com observações (ex: rodar em data específica)']],
+    ['Configuração do anúncio',[
+      'Selecionar a página e o perfil do Instagram corretos',
+      'Conferir link de destino e UTMs',
+      'Desativar "vários anunciantes" e melhorias automáticas não aprovadas',
+      'Conferir a pré-visualização em todos os posicionamentos']],
+    ['Publicação',[
+      'Reportar criativos que não puderam subir (e o motivo)',
+      'Ativar os anúncios e conferir se entraram em veiculação ou revisão',
+      'Marcar as linhas como "Subido" na planilha']]
+  ]},
+  {id:'campanha', name:'Subir campanha', color:'#f37b1d', sections:[
+    ['Antes de subir',[
+      'Verificar o projeto (briefing, oferta e objetivo)',
+      'Verificar se a planilha de criativos está preenchida corretamente',
+      'Se for projeto novo, verificar se a configuração está correta na Hotmart']],
+    ['Estrutura',[
+      'Montar/conferir a estrutura da campanha (campanha, conjuntos e anúncios)',
+      'Verificar data de início e término',
+      'Verificar se o orçamento está correto',
+      'Verificar se o pixel e o evento de conversão estão corretos',
+      'Verificar se todos os criativos foram subidos — se algum não puder subir, reportar']],
+    ['Rastreamento',[
+      'Verificar se a página está com pixel instalado e marcando os eventos de conversão',
+      'Verificar se o produto está com o pixel e o token validados',
+      'Conferir as UTMs dos anúncios']],
+    ['Publicação',[
+      'Verificar se a campanha, os conjuntos e os anúncios estão ativos',
+      '(Se tiver data e horário definido) Criar tarefa no TARS para conferir se está rodando ou pausado']]
+  ]},
+  {id:'otimizacao', name:'Otimização diária', color:'#e2463f', sections:[
+    ['Saúde da conta',[
+      'Conferir o gasto de ontem vs. orçamento planejado',
+      'Conferir se o pace diário está dentro do planejamento',
+      'Conferir se as conversões e custo por conversões estão dentro da meta']],
+    ['Análise',[
+      'Analisar métricas-chave por conjunto (CPA/CAC, ROAS, CTR, CPM)',
+      'Analisar cada anúncio dentro do seu conjunto',
+      'Conferir sinais de fadiga e necessidade de novos criativos']],
+    ['Ação',[
+      'Pausar criativos ou estruturas fora da meta (com amostra suficiente)',
+      'Ajustar verba: escalar vencedores e reduzir perdedores',
+      'Avisar cliente/time se houver alerta',
+      'Ajustar verba: escalar melhores e reduzir piores']]
+  ]},
+  {id:'pagina', name:'Teste de página', color:'#2a5bd7', sections:[
+    ['Rastreamento',[
+      'Conferir pixel instalado e disparando PageView',
+      'Testar os eventos de conversão',
+      'Ativar e conferir a veiculação']]
+  ]},
+  {id:'publico', name:'Teste de público', color:'#2f8052', sections:[
+    ['Planejamento',[
+      'Conferir o tamanho estimado do público',
+      'Criar ou atualizar o público (personalizado, semelhante ou interesse)',
+      'Conferir exclusões (compradores, leads e sobreposição)']],
+    ['Montagem',[
+      'Ativar e conferir a veiculação']],
+    ['Registro',[
+      'Registrar o teste na planilha de Registro de Testes de Públicos',
+      'Agendar a leitura do resultado']]
+  ]},
+  {id:'distribuicao', name:'Distribuição de conteúdo', color:'#7b4bc9', sections:[
+    ['Distribuição',[
+      'Analisar custo por seguidor, custo por visualização e retenção do gancho',
+      'Pausar conteúdos acima do limite de custo',
+      'Redistribuir verba entre as etapas',
+      'Atualizar planilha de seguidores']]
+  ]}
+];
+const TYPE = Object.fromEntries(TYPES.map(t => [t.id, t]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const defaultTemplate = id => TYPE[id].sections.flatMap(([sec, items]) => items.map(text => ({id:uid(), sec, text})));
+
+/* =========================================================
+   Estado (salvo no navegador)
+   ========================================================= */
+const KEY = 'checklists-trafego-v3';
+let S;
+function load(){ try{ const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+function newTask(type, name, client, link){
+  return {id:uid(), type, name, client:client||'', link:link||'', created:Date.now(), acc:0, run:null,
+          items:S.templates[type].map(it => ({id:it.id, sec:it.sec, text:it.text, st:'todo', note:''}))};
+}
+
+function seed(){
+  S = {templates:{}, open:[], history:[], sel:null, view:'andamento', period:30};
+  TYPES.forEach(t => S.templates[t.id] = defaultTemplate(t.id));
+  save();
+}
+
+S = load();
+if(!S || !S.templates) seed();
+
+/* =========================================================
+   Utilidades
+   ========================================================= */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const elapsed = t => t.acc + (t.run ? Date.now() - t.run : 0);
+const pad = n => String(n).padStart(2, '0');
+function fmtClock(ms){ const s = Math.floor(ms/1000); return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`; }
+function fmtDur(ms){
+  if(!ms) return '—';
+  const m = Math.round(ms/60000);
+  if(ms < 60000) return Math.round(ms/1000) + ' s';
+  if(m < 60) return m + ' min';
+  return Math.floor(m/60) + ' h ' + (m%60 ? pad(m%60) + ' min' : '');
+}
+const MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function fmtDate(ts){
+  const d = new Date(ts), n = new Date();
+  const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(n) - day(d)) / 864e5);
+  if(diff === 0) return 'hoje, ' + hm;
+  if(diff === 1) return 'ontem, ' + hm;
+  return d.getDate() + ' ' + MES[d.getMonth()] + ', ' + hm;
+}
+const progress = t => { const tot = t.items.length, ok = t.items.filter(i => i.st !== 'todo').length; return {tot, ok, pct: tot ? Math.round(ok/tot*100) : 0}; };
+const inPeriod = h => S.period === 0 || h.end >= Date.now() - S.period * 864e5;
+function typeAvg(type){
+  const xs = S.history.filter(h => h.type === type && h.dur > 0 && h.end >= Date.now() - 90*864e5).map(h => h.dur);
+  return xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : 0;
+}
+function toast(msg){
+  const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2800);
+}
+const typeIcon = (type, cls='') => `<span class="ticon ${cls}" style="background:${TYPE[type].color}">${svg(ICONS[type], cls==='lg'?22:18)}</span>`;
+
+/* =========================================================
+   Render
+   ========================================================= */
+function render(){
+  const page = document.getElementById('page');
+  const running = S.open.filter(t => t.run).length;
+  const TITLES = {andamento:'Em andamento', historico:'Histórico', padroes:'Checklists padrão'};
+  page.innerHTML = `
+    <div class="ph">
+      <div class="ph-l"><h1>${TITLES[S.view]}</h1>
+        ${running ? `<span class="running-chip"><span class="dot"></span>${running === 1 ? '1 cronômetro rodando' : running + ' cronômetros rodando'}</span>` : ''}</div>
+      <div class="ph-r">
+        <div class="seg">
+          <button class="${S.view==='andamento'?'on':''}" data-act="view" data-v="andamento">Em andamento<span class="n">${S.open.length}</span></button>
+          <button class="${S.view==='historico'?'on':''}" data-act="view" data-v="historico">Histórico</button>
+          <button class="${S.view==='padroes'?'on':''}" data-act="view" data-v="padroes">Checklists padrão</button>
+        </div>
+        <button class="btn" data-act="new">+ Nova tarefa</button>
+      </div>
+    </div>
+    ${S.view === 'historico' ? `<div class="tabs"><div class="seg">${[[30,'30 dias'],[90,'90 dias'],[0,'Tudo']].map(([v,l]) => `<button class="${S.period===v?'on':''}" data-act="period" data-v="${v}">${l}</button>`).join('')}</div></div>` : ''}
+    ${S.view === 'andamento' ? viewAndamento() : S.view === 'historico' ? viewHistorico() : viewPadroes()}
+  `;
+}
+
+/* ----- Em andamento ----- */
+function viewAndamento(){
+  const kpis = '<div style="height:26px"></div>';
+  if(!S.open.length){
+    return kpis + `<div class="card empty"><h3>Nenhum checklist aberto</h3><p>Escolha o tipo de tarefa, dê um nome e o checklist padrão abre aqui.</p><button class="btn" data-act="new">+ Nova tarefa</button></div>`;
+  }
+  const t = S.open.find(x => x.id === S.sel) || S.open[0]; S.sel = t.id;
+  const rows = S.open.map(o => {
+    const p = progress(o);
+    return `<div class="trow ${o.id===t.id?'on':''}" data-act="sel" data-id="${o.id}">
+      ${typeIcon(o.type)}
+      <span class="tmain"><span class="tname">${esc(o.name)}</span>
+        <span class="ttype">${TYPE[o.type].name} · ${p.ok}/${p.tot}</span>
+        <span class="bar"><i style="width:${p.pct}%"></i></span></span>
+      <span class="tside">
+        <button class="mini-play ${o.run?'run':''}" data-act="play" data-id="${o.id}" title="${o.run?'Pausar':'Iniciar'} cronômetro">${svg(o.run?UI.pause:UI.play, 12)}</button>
+        <span class="clock-sm ${o.run?'run':''}" data-timer="${o.id}">${fmtClock(elapsed(o))}</span>
+      </span>
+    </div>`;
+  }).join('');
+  return kpis + `<div class="work">
+    <div class="card list">
+      <div class="list-h"><span class="lbl">Abertos agora</span><span class="muted" style="font-size:12px">${S.open.length} checklist${S.open.length>1?'s':''}</span></div>
+      ${rows}
+      <button class="add-row" data-act="new">${svg(UI.plus,16)} Abrir outro checklist</button>
+    </div>
+    ${detail(t)}
+  </div>`;
+}
+
+function vsInfo(t){
+  const avg = typeAvg(t.type), el = elapsed(t);
+  if(!t.run && t.acc === 0) return {cls:'warn', txt:'Cronômetro parado — dê play para registrar o tempo'};
+  if(!avg) return {cls:'', txt: t.run ? 'Rodando' : 'Pausado'};
+  if(el > avg) return {cls:'warn', txt:`${fmtDur(el - avg)} acima da média (${fmtDur(avg)})`};
+  return {cls: t.run ? 'ok' : '', txt:`${t.run ? 'Rodando' : 'Pausado'} · média do tipo ${fmtDur(avg)}`};
+}
+
+function detail(t){
+  const p = progress(t);
+  const issues = t.items.filter(i => i.st === 'issue').length;
+  const na = t.items.filter(i => i.st === 'na').length;
+  const vs = vsInfo(t);
+  const secs = [];
+  t.items.forEach(it => { let s = secs.find(x => x.name === it.sec); if(!s){ s = {name:it.sec, items:[]}; secs.push(s); } s.items.push(it); });
+  return `<div class="card detail" id="detail">
+    <div class="dh">
+      ${typeIcon(t.type, 'lg')}
+      <div><div class="lbl">${TYPE[t.type].name}</div><div class="who">${p.tot} itens no checklist</div></div>
+      <div class="dh-r"><button class="iconbtn" data-act="discard" data-id="${t.id}" title="Descartar checklist">${svg(UI.trash,16)}</button></div>
+    </div>
+    <h2 class="dtitle">${esc(t.name)}</h2>
+    <div class="meta">
+      <div><div class="lbl">Cronômetro</div>
+        <div class="timer-row"><span class="big-clock" data-timer="${t.id}">${fmtClock(elapsed(t))}</span>
+          <button class="playbtn ${t.run?'run':''}" data-act="play" data-id="${t.id}">${svg(t.run?UI.pause:UI.play,13)}${t.run?'Pausar':(t.acc?'Retomar':'Iniciar')}</button></div>
+        <div class="s ${vs.cls}" data-vs="${t.id}">${vs.txt}</div></div>
+      <div><div class="lbl">Progresso</div><div class="big">${p.ok}/${p.tot}</div><div class="bar"><i style="width:${p.pct}%"></i></div></div>
+      <div><div class="lbl">Aberta em</div><div class="mid">${fmtDate(t.created)}</div><div class="s">${na} ${na===1?'item':'itens'} N/A</div></div>
+      <div><div class="lbl">Ocorrências</div><div class="mid" style="color:${issues?'var(--red)':'inherit'}">${issues}</div><div class="s">${issues ? 'reportadas nesta tarefa' : 'nada reportado'}</div></div>
+    </div>
+    <div class="checklist" id="checklist">
+      ${secs.map(s => `<div class="csec">
+        <div class="csec-h"><span class="lbl">${esc(s.name)}</span><span class="c">${s.items.filter(i=>i.st!=='todo').length}/${s.items.length}</span></div>
+        ${s.items.map(it => itemRow(t, it)).join('')}
+      </div>`).join('')}
+    </div>
+    <div class="dfoot">
+      <span class="s">${p.tot - p.ok ? `Faltam ${p.tot - p.ok} ite${p.tot-p.ok===1?'m':'ns'} — marque como feito, N/A ou reporte` : 'Tudo conferido. Pode concluir.'}</span>
+      <button class="btn" data-act="conclude" data-id="${t.id}">${svg(UI.check,15,2.6)} Concluir tarefa</button>
+    </div>
+  </div>`;
+}
+
+function itemRow(t, it){
+  return `<div class="item st-${it.st}" data-item="${it.id}">
+    <button class="chk" data-act="toggle" data-id="${t.id}" data-item="${it.id}" title="Marcar como feito">${it.st==='na' ? 'N/A' : svg(it.st==='issue'?UI.x:UI.check, 13, 3)}</button>
+    <div class="itxt" data-act="toggle" data-id="${t.id}" data-item="${it.id}">${esc(it.text)}
+      ${it.st === 'issue' ? `<textarea class="note" data-note="${it.id}" data-id="${t.id}" placeholder="O que aconteceu? Ex.: criativo AD07 sem 9:16, pedi ao design.">${esc(it.note)}</textarea>` : ''}
+    </div>
+    <div class="iacts">
+      <button class="pill na" data-act="na" data-id="${t.id}" data-item="${it.id}">N/A</button>
+      <button class="pill issue" data-act="issue" data-id="${t.id}" data-item="${it.id}">${it.st==='issue'?'Reportado':'Reportar'}</button>
+    </div>
+  </div>`;
+}
+
+/* ----- Histórico ----- */
+function viewHistorico(){
+  const H = S.history.filter(inPeriod).sort((a,b) => b.end - a.end);
+  const timed = H.filter(h => h.dur > 0);
+  const total = timed.reduce((a,h) => a + h.dur, 0);
+  const issues = H.reduce((a,h) => a + h.issues.length, 0);
+  const plabel = S.period ? `Últimos ${S.period} dias` : 'Todo o período';
+  const hasDemo = S.history.some(h => h.demo);
+  const typeRows = TYPES.map(T => {
+    const xs = timed.filter(h => h.type === T.id).sort((a,b) => a.end - b.end);
+    if(!xs.length) return `<tr><td><span class="tcell">${typeIcon(T.id)}${T.name}</span></td><td class="num muted">0</td><td class="num muted">—</td><td class="num muted">—</td><td></td><td></td></tr>`;
+    const d = xs.map(h => h.dur), avg = d.reduce((a,b)=>a+b,0)/d.length;
+    let trend = '<span class="trend flat">poucos dados</span>';
+    if(d.length >= 4){
+      const half = Math.floor(d.length/2);
+      const old = d.slice(0, half).reduce((a,b)=>a+b,0)/half, rec = d.slice(-half).reduce((a,b)=>a+b,0)/half;
+      const pct = Math.round((rec - old) / old * 100);
+      trend = pct <= -3 ? `<span class="trend up">↓ ${Math.abs(pct)}% mais rápido</span>` : pct >= 3 ? `<span class="trend down">↑ ${pct}% mais lento</span>` : `<span class="trend flat">estável</span>`;
+    }
+    return `<tr>
+      <td><span class="tcell">${typeIcon(T.id)}${T.name}</span></td>
+      <td class="num">${xs.length}</td>
+      <td class="num"><span class="avg">${fmtDur(avg)}</span></td>
+      <td class="num muted">${fmtDur(Math.min(...d))} – ${fmtDur(Math.max(...d))}</td>
+      <td>${spark(d.slice(-12), T.color, avg)}</td>
+      <td>${trend}</td>
+    </tr>`;
+  }).join('');
+  const rows = H.slice(0, 60).map(h => `<tr>
+      <td><span class="tcell" style="font-weight:600">${typeIcon(h.type)}<span><b>${esc(h.name)}</b>${h.demo?'<span class="demo-tag">EXEMPLO</span>':''}<br><span class="muted" style="font-size:12px">${TYPE[h.type].name}</span></span></span></td>
+      <td>${fmtDate(h.end)}</td>
+      <td class="num"><b>${h.dur ? fmtDur(h.dur) : '<span class="muted">sem cronômetro</span>'}</b></td>
+      <td class="num">${h.done}/${h.total}${h.na ? ` <span class="muted">· ${h.na} N/A</span>` : ''}</td>
+      <td>${h.issues.length ? h.issues.map(i => `<span class="chip-issue" title="${esc(i.text)}">${svg(UI.alert,13)}${esc(i.note || i.text)}</span>`).join('<br>') : '<span class="muted">—</span>'}</td>
+    </tr>`).join('');
+  return `
+    <div class="kpis">
+      <div class="card kpi hl"><div class="lbl">Tarefas concluídas</div><div class="v">${H.length}</div><div class="s">${plabel}</div></div>
+      <div class="card kpi"><div class="lbl">Tempo médio</div><div class="v">${fmtDur(timed.length ? total/timed.length : 0)}</div><div class="s">Todos os tipos</div></div>
+      <div class="card kpi"><div class="lbl">Horas registradas</div><div class="v">${(total/36e5).toFixed(1).replace('.',',')}<small>h</small></div><div class="s">Soma dos cronômetros</div></div>
+      <div class="card kpi"><div class="lbl">Ocorrências reportadas</div><div class="v">${issues}</div><div class="s">${H.length ? Math.round(H.filter(h=>h.issues.length).length / H.length * 100) : 0}% das tarefas tiveram alguma</div></div>
+    </div>
+    <div class="hist-grid">
+      <div class="card box">
+        <div class="box-h"><div><h3 class="sec-title">Tempo médio por tipo de tarefa</h3><div class="sec-sub">${plabel} · barras = últimas execuções, linha = média · tendência compara a metade recente com a anterior</div></div></div>
+        <div class="tbl-wrap"><table class="types-table" style="min-width:720px">
+          <thead><tr><th>Tipo</th><th class="num">Concluídas</th><th class="num">Média</th><th class="num">Mais rápida – mais lenta</th><th>Últimas execuções</th><th>Tendência</th></tr></thead>
+          <tbody>${typeRows}</tbody></table></div>
+      </div>
+      <div class="card box">
+        <div class="box-h"><div><h3 class="sec-title">Tarefas concluídas</h3><div class="sec-sub">${H.length > 60 ? 'Mostrando as 60 mais recentes' : H.length + ' no período'}</div></div>
+          ${hasDemo ? '<button class="btn ghost sm" data-act="clear-demo">Limpar dados de exemplo</button>' : ''}</div>
+        ${H.length ? `<div class="tbl-wrap"><table class="htable">
+          <thead><tr><th>Tarefa</th><th>Concluída</th><th class="num">Duração</th><th class="num">Itens</th><th>Ocorrências</th></tr></thead>
+          <tbody>${rows}</tbody></table></div>` : '<p class="muted" style="margin:18px 0 4px">Nenhuma tarefa concluída neste período.</p>'}
+      </div>
+    </div>`;
+}
+
+function spark(d, color, avg){
+  const w = 150, h = 30, n = d.length, gap = 3, bw = Math.max(4, (w - gap*(n-1)) / Math.max(n, 1));
+  const max = Math.max(...d, avg) * 1.05;
+  const bars = d.map((v,i) => { const bh = Math.max(2, v/max*h); return `<rect x="${(i*(bw+gap)).toFixed(1)}" y="${(h-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${color}" opacity="${0.45 + 0.55*(i+1)/n}"><title>${fmtDur(v)}</title></rect>`; }).join('');
+  const ay = (h - avg/max*h).toFixed(1);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">${bars}<line x1="0" x2="${w}" y1="${ay}" y2="${ay}" stroke="#240d16" stroke-width="1" stroke-dasharray="3 3" opacity=".55"/></svg>`;
+}
+
+/* ----- Checklists padrão ----- */
+function viewPadroes(){
+  return `<div style="margin:22px 0 16px"><h3 class="sec-title">Checklist padrão de cada tipo</h3><div class="sec-sub">Mudanças aqui valem para as próximas tarefas abertas. As tarefas em andamento não mudam.</div></div>
+  <div class="tpl-grid">${TYPES.map(T => {
+    const items = S.templates[T.id];
+    const secs = [...new Set(items.map(i => i.sec))];
+    return `<div class="card tpl">
+      <div class="tpl-h">${typeIcon(T.id)}<div><b>${T.name}</b><span>${items.length} itens · média ${fmtDur(typeAvg(T.id))}</span></div></div>
+      ${secs.map(s => `<div class="tpl-sec">${esc(s)}</div>${items.filter(i => i.sec === s).map(i => `<div class="tpl-item"><span class="b"></span><span>${esc(i.text)}</span><button class="x" data-act="tpl-del" data-type="${T.id}" data-item="${i.id}" title="Remover item">${svg(UI.x,12,2.5)}</button></div>`).join('')}`).join('')}
+      <div class="tpl-add">
+        <input id="add-${T.id}" placeholder="Novo item do checklist" data-addfor="${T.id}">
+        <select id="sec-${T.id}">${secs.map(s => `<option>${esc(s)}</option>`).join('')}</select>
+        <button class="btn sm" data-act="tpl-add" data-type="${T.id}">Adicionar</button>
+      </div>
+      <div class="tpl-foot"><span></span><button class="linkbtn" data-act="tpl-reset" data-type="${T.id}">Restaurar padrão</button></div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+/* ----- Modal nova tarefa ----- */
+let modalType = null;
+function openNew(){
+  modalType = null;
+  document.getElementById('modal').innerHTML = `
+    <div class="mh"><h3>Nova tarefa</h3><button class="iconbtn" data-act="close" title="Fechar">${svg(UI.x,16)}</button></div>
+    <div class="lbl">1 · Tipo de tarefa</div>
+    <div class="typegrid">${TYPES.map(T => `<button class="tcard" data-act="pick" data-type="${T.id}">
+        ${typeIcon(T.id)}<b>${T.name}</b><span>${S.templates[T.id].length} itens · média ${fmtDur(typeAvg(T.id))}</span></button>`).join('')}</div>
+    <div class="lbl">2 · Nome da tarefa</div>
+    <div class="fields">
+      <label class="full"><input id="f-name" placeholder="Ex.: Cliente · Nome da campanha" autocomplete="off"></label>
+    </div>
+    <label class="chkline"><input type="checkbox" id="f-start" checked> Iniciar o cronômetro agora</label>
+    <div class="mf"><span class="err" id="f-err"></span><div class="r"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="create">Abrir checklist</button></div></div>`;
+  document.getElementById('overlay').classList.add('show');
+}
+function closeModal(){ document.getElementById('overlay').classList.remove('show'); }
+
+function createTask(){
+  const name = document.getElementById('f-name').value.trim();
+  const err = document.getElementById('f-err');
+  if(!modalType){ err.textContent = 'Escolha o tipo de tarefa.'; return; }
+  if(!name){ err.textContent = 'Dê um nome para a tarefa.'; document.getElementById('f-name').focus(); return; }
+  const t = newTask(modalType, name);
+  if(document.getElementById('f-start').checked) t.run = Date.now();
+  S.open.unshift(t); S.sel = t.id; S.view = 'andamento';
+  save(); closeModal(); render();
+  toast(`Checklist de ${TYPE[t.type].name.toLowerCase()} aberto${t.run ? ' · cronômetro rodando' : ''}`);
+}
+
+/* =========================================================
+   Ações
+   ========================================================= */
+function findTask(id){ return S.open.find(t => t.id === id); }
+function toggleTimer(t){
+  if(t.run){ t.acc += Date.now() - t.run; t.run = null; }
+  else t.run = Date.now();
+}
+function conclude(t){
+  const pending = t.items.filter(i => i.st === 'todo');
+  if(pending.length){
+    toast(`Faltam ${pending.length} ite${pending.length===1?'m':'ns'}. Marque como feito, N/A ou reporte.`);
+    const cl = document.getElementById('checklist');
+    cl.classList.remove('flash'); void cl.offsetWidth; cl.classList.add('flash');
+    cl.querySelector('.item.st-todo')?.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  const noNote = t.items.find(i => i.st === 'issue' && !i.note.trim());
+  if(noNote){
+    toast('Descreva a ocorrência reportada antes de concluir.');
+    const ta = document.querySelector(`[data-note="${noNote.id}"]`); ta?.focus(); ta?.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  if(t.run) toggleTimer(t);
+  const dur = t.acc;
+  S.history.push({id:t.id, type:t.type, name:t.name, client:t.client, link:t.link, start:t.created, end:Date.now(), dur,
+    total:t.items.length, done:t.items.filter(i => i.st==='done').length, na:t.items.filter(i => i.st==='na').length,
+    issues:t.items.filter(i => i.st==='issue').map(i => ({text:i.text, note:i.note})), demo:!!t.demo});
+  S.open = S.open.filter(x => x.id !== t.id);
+  S.sel = S.open[0]?.id || null;
+  save(); render();
+  toast(dur ? `Concluída em ${fmtDur(dur)} — salva no histórico` : 'Concluída (sem cronômetro) — salva no histórico');
+}
+
+let pendingDiscard = null;
+document.addEventListener('click', e => {
+  if(e.target.id === 'overlay'){ closeModal(); return; }
+  const b = e.target.closest('[data-act]'); if(!b) return;
+  if(e.target.closest('textarea')) return;
+  const act = b.dataset.act, t = b.dataset.id ? findTask(b.dataset.id) : null;
+  const it = t && b.dataset.item ? t.items.find(i => i.id === b.dataset.item) : null;
+  switch(act){
+    case 'new': openNew(); setTimeout(() => {}, 0); return;
+    case 'close': closeModal(); return;
+    case 'pick':
+      modalType = b.dataset.type;
+      document.querySelectorAll('.tcard').forEach(c => c.classList.toggle('on', c === b));
+      document.getElementById('f-err').textContent = '';
+      document.getElementById('f-name').focus();
+      return;
+    case 'create': createTask(); return;
+    case 'view': S.view = b.dataset.v; break;
+    case 'period': S.period = +b.dataset.v; break;
+    case 'sel': S.sel = b.dataset.id; break;
+    case 'play': if(t) toggleTimer(t); break;
+    case 'toggle': if(it) it.st = it.st === 'done' ? 'todo' : 'done'; break;
+    case 'na': if(it) it.st = it.st === 'na' ? 'todo' : 'na'; break;
+    case 'issue':
+      if(it){ it.st = it.st === 'issue' ? 'todo' : 'issue'; save(); render();
+        if(it.st === 'issue') document.querySelector(`[data-note="${it.id}"]`)?.focus(); }
+      return;
+    case 'conclude': if(t) conclude(t); return;
+    case 'discard':
+      if(!t) return;
+      if(pendingDiscard !== t.id){ pendingDiscard = t.id; toast('Clique de novo na lixeira para descartar (não entra no histórico).'); setTimeout(() => pendingDiscard = null, 3500); return; }
+      S.open = S.open.filter(x => x.id !== t.id); S.sel = S.open[0]?.id || null; pendingDiscard = null;
+      toast('Tarefa descartada.'); break;
+    case 'tpl-del': S.templates[b.dataset.type] = S.templates[b.dataset.type].filter(i => i.id !== b.dataset.item); break;
+    case 'tpl-add': addTplItem(b.dataset.type); return;
+    case 'tpl-reset': S.templates[b.dataset.type] = defaultTemplate(b.dataset.type); toast(`${TYPE[b.dataset.type].name}: checklist padrão restaurado`); break;
+    case 'clear-demo':
+      S.history = S.history.filter(h => !h.demo); S.open = S.open.filter(t => !t.demo); S.sel = S.open[0]?.id || null;
+      toast('Dados de exemplo removidos.'); break;
+    default: return;
+  }
+  save(); render();
+});
+
+function addTplItem(type){
+  const inp = document.getElementById('add-' + type), sec = document.getElementById('sec-' + type).value;
+  const text = inp.value.trim(); if(!text){ inp.focus(); return; }
+  const list = S.templates[type];
+  let idx = -1; list.forEach((i, k) => { if(i.sec === sec) idx = k; });
+  list.splice(idx + 1, 0, {id:uid(), sec, text});
+  save(); render();
+  document.getElementById('add-' + type)?.focus();
+}
+
+document.addEventListener('input', e => {
+  const n = e.target.dataset?.note; if(!n) return;
+  const t = findTask(e.target.dataset.id); const it = t?.items.find(i => i.id === n);
+  if(it){ it.note = e.target.value; save(); }
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') closeModal();
+  if(e.key === 'Enter' && document.getElementById('overlay').classList.contains('show') && e.target.tagName === 'INPUT'){ e.preventDefault(); createTask(); }
+  if(e.key === 'Enter' && e.target.dataset?.addfor){ e.preventDefault(); addTplItem(e.target.dataset.addfor); }
+});
+
+/* Cronômetros: atualiza só os números, sem redesenhar a tela */
+setInterval(() => {
+  document.querySelectorAll('[data-timer]').forEach(el => { const t = findTask(el.dataset.timer); if(t) el.textContent = fmtClock(elapsed(t)); });
+  document.querySelectorAll('[data-vs]').forEach(el => { const t = findTask(el.dataset.vs); if(t){ const v = vsInfo(t); el.textContent = v.txt; el.className = 's ' + v.cls; } });
+}, 1000);
+
+render();

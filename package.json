@@ -1,0 +1,9 @@
+{
+  "name": "checklists-trafego",
+  "version": "1.0.0",
+  "description": "Checklists de tarefas de tráfego pago com cronômetro e histórico",
+  "private": true,
+  "scripts": {
+    "dev": "npx --yes serve public"
+  }
+}
