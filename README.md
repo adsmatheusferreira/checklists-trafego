@@ -38,15 +38,15 @@ Tarefas abertas, histórico e checklists padrão ficam num banco Postgres. Dá p
 
 1. No projeto `checklists-trafego` na Vercel, abra **Settings → Environment Variables** e adicione:
    - `DATABASE_URL`: a connection string do Postgres (a mesma do registro-de-tempo serve).
-   - `SENHA_ACESSO`: uma senha. Ela é obrigatória: ver e salvar os dados pedem essa senha, porque o histórico tem nomes de clientes. Sem ela, o site continua salvando só no navegador.
+   - `SENHA_ACESSO` *(opcional)*: uma senha. Com ela, ver e salvar os dados pedem a senha (uma vez em cada aparelho). Sem ela, tudo sincroniza sozinho, mas **qualquer pessoa com o endereço do site vê e altera as tarefas e o histórico**, inclusive nomes de clientes.
 2. Faça um novo deploy (**Deployments → ⋯ → Redeploy**).
-3. Abra o site, digite a senha e pronto. O site lembra da senha em cada aparelho.
+3. Abra o site. O selo ao lado do título mostra **Sincronizado**.
 
 Como funciona:
 - O selo no topo mostra **Sincronizado**, **Salvando…** ou **Sem conexão · salvo neste navegador**. Sem internet, tudo continua funcionando e é enviado quando a conexão voltar.
 - O site continua salvando no navegador e envia para o banco em segundo plano. A cada 15 segundos, e sempre que a aba volta a ficar visível, ele busca o que mudou nos outros aparelhos.
 - Quando dois navegadores têm dados diferentes, eles são **juntados, não sobrescritos**: as tarefas concluídas dos dois entram no histórico, uma tarefa aberta fica com a versão alterada por último, e o que foi excluído ou descartado num navegador não volta pelo outro.
-- No primeiro acesso com senha, o que já estava salvo naquele navegador é juntado com o que está no banco.
+- No primeiro acesso de cada navegador, o que já estava salvo nele é juntado com o que está no banco.
 
 ## Rodar no computador
 
@@ -54,4 +54,4 @@ Como funciona:
 npm run dev
 ```
 
-Esse comando abre só o site, salvando no navegador. Para testar também a sincronização, rode `npx vercel dev` com `DATABASE_URL` e `SENHA_ACESSO` num arquivo `.env`.
+Esse comando abre só o site, salvando no navegador. Para testar também a sincronização, rode `npx vercel dev` com `DATABASE_URL` (e, se quiser, `SENHA_ACESSO`) num arquivo `.env`.

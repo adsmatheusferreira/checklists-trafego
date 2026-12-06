@@ -2,8 +2,8 @@
 //
 // DATABASE_URL  : connection string do Postgres (ex.: Supabase). Sem ela, o site
 //                 continua salvando só no navegador ({ modo: 'local' }).
-// SENHA_ACESSO  : obrigatória para ligar a sincronização. Ver e salvar pedem essa
-//                 senha, porque o histórico tem nomes de clientes.
+// SENHA_ACESSO  : opcional. Se definida, ver e salvar pedem essa senha. Sem ela,
+//                 qualquer pessoa com o endereço do site vê e altera os dados.
 //
 // Guarda o estado inteiro (tarefas abertas, histórico e checklists padrão) numa
 // linha da tabela checklists_estado. Cada gravação informa a versão em que se
@@ -67,13 +67,11 @@ const estadoValido = d => d && typeof d === 'object' && d.templates && typeof d.
 module.exports = async (req, res) => {
   const p = getPool();
   if (!p) return enviar(res, 200, { modo: 'local' });
-  if (!process.env.SENHA_ACESSO) {
-    return enviar(res, 200, { modo: 'local', aviso: 'Defina SENHA_ACESSO na Vercel para ligar a sincronização.' });
+  if (process.env.SENHA_ACESSO) {
+    let senha = req.headers['x-senha'] || '';
+    try { senha = decodeURIComponent(senha); } catch { /* usa como veio */ }
+    if (!senhaConfere(senha)) return enviar(res, 401, { erro: 'Senha incorreta' });
   }
-
-  let senha = req.headers['x-senha'] || '';
-  try { senha = decodeURIComponent(senha); } catch { /* usa como veio */ }
-  if (!senhaConfere(senha)) return enviar(res, 401, { erro: 'Senha incorreta' });
 
   try {
     await garantirTabela(p);
