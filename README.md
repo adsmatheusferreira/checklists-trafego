@@ -11,7 +11,6 @@ Checklists para as tarefas de tráfego pago (subir criativo, subir campanha, oti
 Não tem build: é HTML, CSS e JavaScript puro.
 
 ```
-checklists-trafego/
 ├── public/
 │   ├── index.html
 │   ├── styles.css
@@ -22,14 +21,11 @@ checklists-trafego/
 
 ## Publicar na Vercel
 
-Este projeto fica numa pasta dentro do repositório `registro-de-tempo`. Na Vercel, ele vira um **projeto separado**, sem mexer nos outros.
+1. Na Vercel, clique em **Add New… → Project** e importe o repositório `checklists-trafego`.
+2. Em **Framework Preset**, deixe **Other**. Não precisa de build command nem de mudar o Root Directory.
+3. Clique em **Deploy**.
 
-1. Na Vercel, clique em **Add New… → Project** e importe o repositório `registro-de-tempo`.
-2. Em **Root Directory**, clique em *Edit* e escolha `checklists-trafego`.
-3. Em **Framework Preset**, deixe **Other**. Não precisa de build command.
-4. Clique em **Deploy**.
-
-A Vercel publica em produção a branch principal (`main`). Enquanto o código estiver só na branch de desenvolvimento, ela gera um link de *preview*. Para virar o site principal, basta fazer o merge para `main`.
+A cada push na branch `main`, a Vercel publica a nova versão sozinha.
 
 ## Onde os dados ficam salvos
 
