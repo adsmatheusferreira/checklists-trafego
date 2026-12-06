@@ -15,6 +15,7 @@ const UI = {
   check:'<path d="M20 6 9 17l-5-5"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
   trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   up:'<path d="m18 15-6-6-6 6"/>',
@@ -114,8 +115,64 @@ const defaultTemplate = id => TYPE[id].sections.flatMap(([sec, items]) => items.
    ========================================================= */
 const KEY = 'checklists-trafego-v3';
 let S;
+const PWKEY = 'checklists-senha';
+const SYNC = {mode:'?', ver:0, busy:false, again:false, st:'', aviso:'', timer:null, pendingRender:false};
 function load(){ try{ const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function store(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function save(){ stamp(); snapshot(); store(); schedulePush(); }
+
+/* ---------- Marcas para juntar dados de navegadores diferentes ----------
+   A cada gravação, compara com a anterior: tarefa que mudou ganha "upd",
+   checklist padrão que mudou ganha "tplUpd[tipo]", e o que saiu (tarefa
+   concluída ou descartada, registro excluído do histórico) entra em "gone"
+   para não voltar quando outro navegador ainda tiver a cópia antiga. */
+let snap = null;
+const hkey = h => h.id + '|' + h.end;
+const taskSig = t => JSON.stringify({...t, upd:undefined});
+function snapshot(){
+  snap = {open:new Map(S.open.map(t => [t.id, taskSig(t)])),
+          tpl:Object.fromEntries(Object.entries(S.templates).map(([k, v]) => [k, JSON.stringify(v)])),
+          hist:new Set(S.history.map(hkey))};
+}
+function stamp(){
+  if(!snap) return;
+  const now = Date.now();
+  S.gone = S.gone || {tasks:[], hist:[]}; S.tplUpd = S.tplUpd || {};
+  S.open.forEach(t => { if(snap.open.get(t.id) !== taskSig(t)) t.upd = now; });
+  const ids = new Set(S.open.map(t => t.id));
+  snap.open.forEach((_, id) => { if(!ids.has(id) && !S.gone.tasks.includes(id)) S.gone.tasks.push(id); });
+  Object.entries(S.templates).forEach(([k, v]) => { if(snap.tpl[k] !== JSON.stringify(v)) S.tplUpd[k] = now; });
+  const keys = new Set(S.history.map(hkey));
+  snap.hist.forEach(k => { if(!keys.has(k) && !S.gone.hist.includes(k)) S.gone.hist.push(k); });
+  S.gone.tasks = S.gone.tasks.slice(-1000); S.gone.hist = S.gone.hist.slice(-1000);
+}
+/* Junta o estado deste navegador (L) com o do banco (R) sem perder nada dos dois */
+function mergeState(L, R){
+  const uniq = a => [...new Set(a)];
+  const gone = {tasks:uniq([...(L.gone?.tasks || []), ...(R.gone?.tasks || [])]).slice(-1000),
+                hist:uniq([...(L.gone?.hist || []), ...(R.gone?.hist || [])]).slice(-1000)};
+  const goneT = new Set(gone.tasks), goneH = new Set(gone.hist);
+  const hist = new Map();
+  [...(R.history || []), ...(L.history || [])].forEach(h => { if(!goneH.has(hkey(h))) hist.set(hkey(h), h); });
+  const history = [...hist.values()].sort((a, b) => a.end - b.end);
+  const done = new Set(history.map(h => h.id));
+  const open = new Map(), when = t => t.upd || t.created || 0;
+  [...(R.open || []), ...(L.open || [])].forEach(t => {
+    if(goneT.has(t.id) || done.has(t.id)) return;
+    const cur = open.get(t.id);
+    if(!cur || when(t) > when(cur)) open.set(t.id, t);
+  });
+  const templates = {}, tplUpd = {};
+  uniq([...Object.keys(R.templates || {}), ...Object.keys(L.templates || {})]).forEach(k => {
+    const lu = L.tplUpd?.[k] || 0, ru = R.tplUpd?.[k] || 0;
+    const useL = !R.templates?.[k] || (L.templates?.[k] && lu > ru);
+    templates[k] = useL ? L.templates[k] : R.templates[k];
+    tplUpd[k] = Math.max(lu, ru);
+  });
+  return {...L, templates, tplUpd, gone, history, tplv:Math.max(L.tplv || 1, R.tplv || 1),
+          open:[...open.values()].sort((a, b) => (b.created || 0) - (a.created || 0))};
+}
+const syncPart = st => ({templates:st.templates, open:st.open, history:st.history, gone:st.gone || {tasks:[], hist:[]}, tplUpd:st.tplUpd || {}, tplv:st.tplv});
 
 function newTask(type, name, client, link){
   return {id:uid(), type, name, client:client||'', link:link||'', created:Date.now(), acc:0, run:null,
@@ -189,6 +246,109 @@ function migrate(){
 
 S = load();
 if(!S || !S.templates) seed(); else migrate();
+snapshot();
+
+/* =========================================================
+   Sincronização com o banco (opcional: só com DATABASE_URL e
+   SENHA_ACESSO configuradas na Vercel)
+   ========================================================= */
+const getPw = () => { try{ return localStorage.getItem(PWKEY) || ''; }catch(e){ return ''; } };
+async function api(method, body){
+  const r = await fetch('/api/estado', {method, cache:'no-store',
+    headers:{'Content-Type':'application/json', 'x-senha':encodeURIComponent(getPw())},
+    body: body ? JSON.stringify(body) : undefined});
+  let json = {}; try{ json = await r.json(); }catch(e){}
+  return {status:r.status, json};
+}
+function setSync(st){ SYNC.st = st; const el = document.getElementById('sync'); if(el) el.outerHTML = syncChip(); }
+function syncChip(){
+  const m = SYNC.mode, st = SYNC.st;
+  if(m === 'senha') return `<button class="sync warn" id="sync" data-act="pw-open">${svg(UI.lock,13,2.4)} Entrar para sincronizar</button>`;
+  if(m === 'nuvem'){
+    if(st === 'saving') return `<span class="sync" id="sync"><span class="sdot busy"></span>Salvando…</span>`;
+    if(st === 'offline') return `<span class="sync warn" id="sync" title="As mudanças ficam neste navegador e vão para a nuvem quando a conexão voltar">${svg(UI.alert,13)} Sem conexão · salvo neste navegador</span>`;
+    return `<span class="sync ok" id="sync" title="Os dados aparecem iguais em qualquer navegador">${svg(UI.check,13,2.6)} Sincronizado</span>`;
+  }
+  if(m === 'local' && SYNC.aviso) return `<span class="sync warn" id="sync" title="${esc(SYNC.aviso)}">${svg(UI.alert,13)} Salvo só neste navegador</span>`;
+  return `<span id="sync" hidden></span>`;
+}
+const safeToRender = () => {
+  const a = document.activeElement;
+  return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.getElementById('overlay').classList.contains('show') && !tplEdit;
+};
+function applyRemote(R){
+  S = mergeState(S, R); snapshot(); store();
+  if(safeToRender()) render(); else SYNC.pendingRender = true;
+}
+async function pull(){
+  if(SYNC.busy || SYNC.timer) return;
+  SYNC.busy = true;
+  let push = false;
+  try{
+    const {status, json} = await api('GET');
+    if(status === 401){ SYNC.mode = 'senha'; setSync(''); if(getPw()) askPassword('Senha incorreta. Tente de novo.'); else askPassword(); return; }
+    if(status !== 200) throw new Error(status);
+    if(json.modo !== 'nuvem'){ SYNC.mode = 'local'; SYNC.aviso = json.aviso || ''; setSync(''); return; }
+    const first = SYNC.mode !== 'nuvem';
+    SYNC.mode = 'nuvem';
+    if(json.dados && (first || json.versao !== SYNC.ver)){
+      applyRemote(json.dados);
+      push = JSON.stringify(syncPart(S)) !== JSON.stringify(syncPart(json.dados));
+      if(first && push) toast('Dados deste navegador juntados com os da nuvem');
+    } else if(!json.dados) push = true;
+    SYNC.ver = json.versao;
+    setSync('ok');
+  }catch(e){ if(SYNC.mode === 'nuvem') setSync('offline'); }
+  finally{ SYNC.busy = false; }
+  if(push) pushNow();
+}
+function schedulePush(){
+  if(SYNC.mode !== 'nuvem') return;
+  clearTimeout(SYNC.timer);
+  SYNC.timer = setTimeout(() => { SYNC.timer = null; pushNow(); }, 700);
+}
+async function pushNow(){
+  if(SYNC.mode !== 'nuvem') return;
+  if(SYNC.busy){ SYNC.again = true; return; }
+  SYNC.busy = true; setSync('saving');
+  try{
+    for(let tries = 0; tries < 5; tries++){
+      const {status, json} = await api('PUT', {dados:syncPart(S), versao:SYNC.ver});
+      if(status === 200){ SYNC.ver = json.versao; setSync('ok'); break; }
+      if(status === 409){ if(json.dados) applyRemote(json.dados); SYNC.ver = json.versao; continue; }
+      if(status === 401){ SYNC.mode = 'senha'; setSync(''); askPassword('A senha mudou. Digite a nova senha.'); break; }
+      throw new Error(status);
+    }
+  }catch(e){
+    setSync('offline');
+    clearTimeout(SYNC.retry); SYNC.retry = setTimeout(pushNow, 15000);
+  }finally{ SYNC.busy = false; }
+  if(SYNC.again){ SYNC.again = false; pushNow(); }
+}
+let modalKind = null;
+function askPassword(err){
+  if(document.getElementById('overlay').classList.contains('show') && modalKind !== 'senha') return;
+  modalKind = 'senha';
+  document.getElementById('modal').innerHTML = `
+    <div class="mh"><h3>Sincronizar</h3><button class="iconbtn" data-act="close" title="Fechar">${svg(UI.x,16)}</button></div>
+    <p style="margin:0 0 14px;color:var(--ink-2);line-height:1.5">Digite a senha de acesso para ver e salvar as tarefas, o histórico e os checklists padrão em qualquer navegador. O que já está neste navegador é juntado com o que está na nuvem.</p>
+    <div class="fields"><label class="full">Senha de acesso<input type="password" id="pw" autocomplete="current-password"></label></div>
+    <div class="mf"><span class="err" id="pw-err">${esc(err || '')}</span><div class="r"><button class="btn ghost" data-act="close">Agora não</button><button class="btn" data-act="pw-ok">Entrar</button></div></div>`;
+  document.getElementById('overlay').classList.add('show');
+  setTimeout(() => document.getElementById('pw')?.focus(), 30);
+}
+function submitPassword(){
+  const v = document.getElementById('pw').value;
+  if(!v){ document.getElementById('pw-err').textContent = 'Digite a senha.'; return; }
+  try{ localStorage.setItem(PWKEY, v); }catch(e){}
+  closeModal(); pull();
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if(SYNC.pendingRender && safeToRender()){ SYNC.pendingRender = false; render(); }
+}, 0));
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && SYNC.mode === 'nuvem') pull(); });
+window.addEventListener('online', () => { if(SYNC.mode === 'nuvem') pushNow(); });
+setInterval(() => { if(document.visibilityState === 'visible' && SYNC.mode === 'nuvem') pull(); }, 15000);
 
 /* =========================================================
    Utilidades
@@ -238,6 +398,7 @@ function render(){
   page.innerHTML = `
     <div class="ph">
       <div class="ph-l"><h1>${TITLES[S.view]}</h1>
+        ${syncChip()}
         ${running ? `<span class="running-chip"><span class="dot"></span>${running === 1 ? '1 cronômetro rodando' : running + ' cronômetros rodando'}</span>` : ''}</div>
       <div class="ph-r">
         <div class="seg">
@@ -487,7 +648,7 @@ function focusTplEdit(){ const el = document.getElementById('te-text'); if(el){ 
 /* ----- Modal nova tarefa ----- */
 let modalType = null;
 function openNew(){
-  modalType = null;
+  modalType = null; modalKind = 'nova';
   document.getElementById('modal').innerHTML = `
     <div class="mh"><h3>Nova tarefa</h3><button class="iconbtn" data-act="close" title="Fechar">${svg(UI.x,16)}</button></div>
     <div class="lbl">1 · Tipo de tarefa</div>
@@ -501,7 +662,10 @@ function openNew(){
     <div class="mf"><span class="err" id="f-err"></span><div class="r"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="create">Abrir checklist</button></div></div>`;
   document.getElementById('overlay').classList.add('show');
 }
-function closeModal(){ document.getElementById('overlay').classList.remove('show'); }
+function closeModal(){
+  document.getElementById('overlay').classList.remove('show'); modalKind = null;
+  if(SYNC.pendingRender){ SYNC.pendingRender = false; render(); }
+}
 
 function createTask(){
   const name = document.getElementById('f-name').value.trim();
@@ -624,6 +788,8 @@ document.addEventListener('click', e => {
       if(pendingDiscard !== t.id){ pendingDiscard = t.id; toast('Clique de novo na lixeira para descartar (não entra no histórico).'); setTimeout(() => pendingDiscard = null, 3500); return; }
       S.open = S.open.filter(x => x.id !== t.id); S.sel = S.open[0]?.id || null; pendingDiscard = null;
       toast('Tarefa descartada.'); break;
+    case 'pw-open': askPassword(); return;
+    case 'pw-ok': submitPassword(); return;
     case 'tpl-edit': tplEdit = {type:b.dataset.type, id:b.dataset.item}; render(); focusTplEdit(); return;
     case 'tpl-cancel': tplEdit = null; break;
     case 'tpl-save': saveTplEdit(); return;
@@ -665,7 +831,7 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if(e.key === 'Escape'){ closeModal(); if(tplEdit){ tplEdit = null; render(); } }
   if(e.key === 'Enter' && (e.target.id === 'te-text' || e.target.id === 'te-newsec')){ e.preventDefault(); saveTplEdit(); return; }
-  if(e.key === 'Enter' && document.getElementById('overlay').classList.contains('show') && e.target.tagName === 'INPUT'){ e.preventDefault(); createTask(); }
+  if(e.key === 'Enter' && document.getElementById('overlay').classList.contains('show') && e.target.tagName === 'INPUT'){ e.preventDefault(); modalKind === 'senha' ? submitPassword() : createTask(); }
   if(e.key === 'Enter' && e.target.dataset?.addfor){ e.preventDefault(); addTplItem(e.target.dataset.addfor); }
 });
 
@@ -677,3 +843,4 @@ setInterval(() => {
 }, 1000);
 
 render();
+pull();

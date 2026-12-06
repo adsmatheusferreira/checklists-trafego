@@ -15,6 +15,7 @@ Não tem build: é HTML, CSS e JavaScript puro.
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
+├── api/estado.js   ← sincronização opcional (Postgres)
 ├── package.json
 └── vercel.json
 ```
@@ -29,10 +30,28 @@ A cada push na branch `main`, a Vercel publica a nova versão sozinha.
 
 ## Onde os dados ficam salvos
 
-Tudo fica salvo **no navegador** (localStorage), na chave `checklists-trafego-v3`. Cada navegador ou aparelho tem os seus próprios checklists e histórico. Limpar os dados do site no navegador apaga tudo.
+### Sem configurar nada
+Tudo fica salvo **no navegador** (localStorage). Cada navegador ou aparelho tem os seus próprios checklists e histórico.
+
+### Com sincronização (para ver tudo igual em qualquer navegador)
+Tarefas abertas, histórico e checklists padrão ficam num banco Postgres. Dá para usar o **mesmo banco Supabase do registro-de-tempo**: o site cria sozinho uma tabela própria, `checklists_estado`, sem tocar nas outras.
+
+1. No projeto `checklists-trafego` na Vercel, abra **Settings → Environment Variables** e adicione:
+   - `DATABASE_URL`: a connection string do Postgres (a mesma do registro-de-tempo serve).
+   - `SENHA_ACESSO`: uma senha. Ela é obrigatória: ver e salvar os dados pedem essa senha, porque o histórico tem nomes de clientes. Sem ela, o site continua salvando só no navegador.
+2. Faça um novo deploy (**Deployments → ⋯ → Redeploy**).
+3. Abra o site, digite a senha e pronto. O site lembra da senha em cada aparelho.
+
+Como funciona:
+- O selo no topo mostra **Sincronizado**, **Salvando…** ou **Sem conexão · salvo neste navegador**. Sem internet, tudo continua funcionando e é enviado quando a conexão voltar.
+- O site continua salvando no navegador e envia para o banco em segundo plano. A cada 15 segundos, e sempre que a aba volta a ficar visível, ele busca o que mudou nos outros aparelhos.
+- Quando dois navegadores têm dados diferentes, eles são **juntados, não sobrescritos**: as tarefas concluídas dos dois entram no histórico, uma tarefa aberta fica com a versão alterada por último, e o que foi excluído ou descartado num navegador não volta pelo outro.
+- No primeiro acesso com senha, o que já estava salvo naquele navegador é juntado com o que está no banco.
 
 ## Rodar no computador
 
 ```bash
 npm run dev
 ```
+
+Esse comando abre só o site, salvando no navegador. Para testar também a sincronização, rode `npx vercel dev` com `DATABASE_URL` e `SENHA_ACESSO` num arquivo `.env`.
