@@ -17,6 +17,9 @@ const UI = {
   trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
+  up:'<path d="m18 15-6-6-6 6"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
+  pencil:'<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
   hourglass:'<path d="M5 22h14M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>',
   comment:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
 };
@@ -41,8 +44,7 @@ const TYPES = [
     ['Antes de subir',[
       'Verificar o projeto (briefing, oferta e objetivo)',
       'Verificar se a planilha de criativos está preenchida corretamente',
-      'Verificar se tem criativos com observações (ex: rodar em data específica)',
-      'Se for projeto novo, verificar se a configuração está correta na Hotmart']],
+      'Verificar se tem criativos com observações (ex: rodar em data específica)']],
     ['Estrutura',[
       'Montar/conferir a estrutura da campanha (campanha, conjuntos e anúncios)',
       'Verificar data de início e término',
@@ -51,23 +53,20 @@ const TYPES = [
       'Verificar se todos os criativos foram subidos — se algum não puder subir, reportar']],
     ['Configuração do anúncio',[
       'Selecionar a página e o perfil do Instagram corretos',
-      'Conferir link de destino e UTMs',
       'Desativar "vários anunciantes" e melhorias automáticas não aprovadas',
-      'Conferir a pré-visualização em todos os posicionamentos']],
+      'Conferir a pré-visualização em todos os posicionamentos',
+      'Conferir o link de destino e as UTMs dos anúncios']],
     ['Rastreamento',[
       'Verificar se a página está com pixel instalado e marcando os eventos de conversão',
-      'Verificar se o produto está com o pixel e o token validados',
-      'Conferir as UTMs dos anúncios']],
+      'Verificar se o produto está com o pixel e o token validados']],
     ['Publicação',[
       'Reportar criativos que não puderam subir (e o motivo)',
       'Ativar os anúncios e conferir se entraram em veiculação ou revisão',
-      'Verificar se a campanha, os conjuntos e os anúncios estão ativos',
       'Marcar as linhas como "Subido" na planilha',
-      '(Se tiver data e horário definido) Criar tarefa no TARS para conferir se está rodando ou pausado']]
+      '(Se tiver data e horário definido) Criar tarefa no TARS para conferir a veiculação no dia programado']]
   ]},
   {id:'otimizacao', name:'Otimização diária', color:'#e2463f', sections:[
     ['Saúde da conta',[
-      'Conferir o gasto de ontem vs. orçamento planejado',
       'Conferir se o pace diário está dentro do planejamento',
       'Conferir se as conversões e custo por conversões estão dentro da meta']],
     ['Análise',[
@@ -76,7 +75,6 @@ const TYPES = [
       'Conferir sinais de fadiga e necessidade de novos criativos']],
     ['Ação',[
       'Pausar criativos ou estruturas fora da meta (com amostra suficiente)',
-      'Ajustar verba: escalar vencedores e reduzir perdedores',
       'Avisar cliente/time se houver alerta',
       'Ajustar verba: escalar melhores e reduzir piores']]
   ]},
@@ -103,7 +101,8 @@ const TYPES = [
       'Analisar custo por seguidor, custo por visualização e retenção do gancho',
       'Pausar conteúdos acima do limite de custo',
       'Redistribuir verba entre as etapas',
-      'Atualizar planilha de seguidores']]
+      'Atualizar planilha de seguidores',
+      'Verificar o gasto diário (Meta e Google)']]
   ]}
 ];
 const TYPE = Object.fromEntries(TYPES.map(t => [t.id, t]));
@@ -125,7 +124,7 @@ function newTask(type, name, client, link){
 }
 
 function seed(){
-  S = {templates:{}, open:[], history:[], sel:null, view:'andamento', period:30, tplv:3};
+  S = {templates:{}, open:[], history:[], sel:null, view:'andamento', period:30, tplv:4};
   TYPES.forEach(t => S.templates[t.id] = defaultTemplate(t.id));
   save();
 }
@@ -133,14 +132,14 @@ function seed(){
 /* Checklists salvos antes da seção "Publicação" em Teste de página e Teste de público */
 function migrate(){
   const v = S.tplv || 1;
-  if(v >= 3) return;
+  if(v >= 4) return;
   if(v < 2){
     (S.templates.pagina || []).forEach(i => { if(i.text === 'Ativar e conferir a veiculação' && i.sec === 'Rastreamento') i.sec = 'Publicação'; });
     (S.templates.publico || []).forEach(i => { if(i.sec === 'Montagem') i.sec = 'Publicação'; });
   }
   /* v3: "Subir campanha" ganha todos os itens de "Subir criativo" */
   const list = S.templates.campanha;
-  if(list){
+  if(list && v < 3){
     const place = (text, sec, rules) => {
       if(list.some(i => i.text === text)) return;
       let at = -1;
@@ -166,7 +165,26 @@ function migrate(){
     place('Ativar os anúncios e conferir se entraram em veiculação ou revisão', 'Publicação', [['after-text',REP]]);
     place('Marcar as linhas como "Subido" na planilha', 'Publicação', [['after-text','Verificar se a campanha, os conjuntos e os anúncios estão ativos'], ['after-sec','Publicação']]);
   }
-  S.tplv = 3; save();
+  /* v4: revisão dos padrões de Subir campanha, Otimização diária e Distribuição */
+  const drop = (type, texts) => { if(S.templates[type]) S.templates[type] = S.templates[type].filter(i => !texts.includes(i.text)); };
+  const renameItem = (type, from, to) => (S.templates[type] || []).forEach(i => { if(i.text === from && !S.templates[type].some(j => j.text === to)) i.text = to; });
+  const addEnd = (type, sec, text) => {
+    const l = S.templates[type]; if(!l || l.some(i => i.text === text)) return;
+    let at = l.length; l.forEach((i, k) => { if(i.sec === sec) at = k + 1; });
+    l.splice(at, 0, {id:uid(), sec, text});
+  };
+  if(v < 4){
+    const UTMS = 'Conferir o link de destino e as UTMs dos anúncios';
+    const hadUtm = (S.templates.campanha || []).some(i => ['Conferir link de destino e UTMs', 'Conferir as UTMs dos anúncios'].includes(i.text));
+    drop('campanha', ['Se for projeto novo, verificar se a configuração está correta na Hotmart', 'Conferir link de destino e UTMs',
+      'Conferir as UTMs dos anúncios', 'Verificar se a campanha, os conjuntos e os anúncios estão ativos']);
+    if(hadUtm) addEnd('campanha', 'Configuração do anúncio', UTMS);
+    renameItem('campanha', '(Se tiver data e horário definido) Criar tarefa no TARS para conferir se está rodando ou pausado',
+      '(Se tiver data e horário definido) Criar tarefa no TARS para conferir a veiculação no dia programado');
+    drop('otimizacao', ['Conferir o gasto de ontem vs. orçamento planejado', 'Ajustar verba: escalar vencedores e reduzir perdedores']);
+    addEnd('distribuicao', 'Distribuição', 'Verificar o gasto diário (Meta e Google)');
+  }
+  S.tplv = 4; save();
 }
 
 S = load();
@@ -412,7 +430,15 @@ function viewPadroes(){
     const secs = [...new Set(items.map(i => i.sec))];
     return `<div class="card tpl">
       <div class="tpl-h">${typeIcon(T.id)}<div><b>${T.name}</b><span>${items.length} itens · média ${fmtDur(typeAvg(T.id))}</span></div></div>
-      ${secs.map(s => `<div class="tpl-sec">${esc(s)}</div>${items.filter(i => i.sec === s).map(i => `<div class="tpl-item"><span class="b"></span><span>${esc(i.text)}</span><button class="x" data-act="tpl-del" data-type="${T.id}" data-item="${i.id}" title="Remover item">${svg(UI.x,12,2.5)}</button></div>`).join('')}`).join('')}
+      ${secs.map(s => { const inSec = items.filter(i => i.sec === s); return `<div class="tpl-sec">${esc(s)}</div>${inSec.map((i, k) =>
+        tplEdit && tplEdit.type === T.id && tplEdit.id === i.id ? tplEditForm(T.id, i, secs) : `<div class="tpl-item">
+          <span class="b"></span><span class="t" data-act="tpl-edit" data-type="${T.id}" data-item="${i.id}" title="Editar item">${esc(i.text)}</span>
+          <span class="ta">
+            <button class="x" data-act="tpl-move" data-dir="-1" data-type="${T.id}" data-item="${i.id}" title="Mover para cima" ${k === 0 ? 'disabled' : ''}>${svg(UI.up,13,2.5)}</button>
+            <button class="x" data-act="tpl-move" data-dir="1" data-type="${T.id}" data-item="${i.id}" title="Mover para baixo" ${k === inSec.length - 1 ? 'disabled' : ''}>${svg(UI.down,13,2.5)}</button>
+            <button class="x" data-act="tpl-edit" data-type="${T.id}" data-item="${i.id}" title="Editar item">${svg(UI.pencil,12,2.2)}</button>
+            <button class="x del" data-act="tpl-del" data-type="${T.id}" data-item="${i.id}" title="Remover item">${svg(UI.x,12,2.5)}</button>
+          </span></div>`).join('')}`; }).join('')}
       <div class="tpl-add">
         <input id="add-${T.id}" placeholder="Novo item do checklist" data-addfor="${T.id}">
         <select id="sec-${T.id}">${secs.map(s => `<option>${esc(s)}</option>`).join('')}</select>
@@ -422,6 +448,41 @@ function viewPadroes(){
     </div>`;
   }).join('')}</div>`;
 }
+
+let tplEdit = null; /* {type, id} do item do checklist padrão em edição */
+function tplEditForm(type, it, secs){
+  return `<div class="tpl-edit">
+    <input class="te-in" id="te-text" value="${esc(it.text)}" placeholder="Texto do item" autocomplete="off">
+    <select class="te-in" id="te-sec">${secs.map(s => `<option value="${esc(s)}" ${s === it.sec ? 'selected' : ''}>${esc(s)}</option>`).join('')}<option value="__new">+ Nova seção…</option></select>
+    <input class="te-in" id="te-newsec" placeholder="Nome da nova seção" autocomplete="off" hidden>
+    <div class="te-row"><button class="btn ghost sm" data-act="tpl-cancel">Cancelar</button><button class="btn sm" data-act="tpl-save">Salvar</button></div>
+  </div>`;
+}
+function saveTplEdit(){
+  if(!tplEdit) return;
+  const list = S.templates[tplEdit.type], it = list.find(i => i.id === tplEdit.id);
+  if(!it){ tplEdit = null; render(); return; }
+  const text = document.getElementById('te-text').value.trim();
+  if(!text){ toast('O item não pode ficar vazio.'); document.getElementById('te-text').focus(); return; }
+  const selSec = document.getElementById('te-sec').value;
+  const sec = selSec === '__new' ? document.getElementById('te-newsec').value.trim() : selSec;
+  if(!sec){ toast('Dê um nome para a nova seção.'); document.getElementById('te-newsec').focus(); return; }
+  it.text = text;
+  if(sec !== it.sec){
+    list.splice(list.indexOf(it), 1);
+    let at = list.length; list.forEach((i, k) => { if(i.sec === sec) at = k + 1; });
+    it.sec = sec; list.splice(at, 0, it);
+  }
+  tplEdit = null; save(); render(); toast('Item atualizado');
+}
+function moveTplItem(type, id, dir){
+  const list = S.templates[type], k = list.findIndex(i => i.id === id); if(k < 0) return;
+  let j = k + dir;
+  while(j >= 0 && j < list.length && list[j].sec !== list[k].sec) j += dir;
+  if(j < 0 || j >= list.length) return;
+  [list[k], list[j]] = [list[j], list[k]];
+}
+function focusTplEdit(){ const el = document.getElementById('te-text'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
 
 /* ----- Modal nova tarefa ----- */
 let modalType = null;
@@ -518,7 +579,7 @@ document.addEventListener('click', e => {
       document.getElementById('f-name').focus();
       return;
     case 'create': createTask(); return;
-    case 'view': S.view = b.dataset.v; break;
+    case 'view': S.view = b.dataset.v; tplEdit = null; break;
     case 'period': S.period = +b.dataset.v; break;
     case 'sel': S.sel = b.dataset.id; break;
     case 'play':
@@ -563,9 +624,13 @@ document.addEventListener('click', e => {
       if(pendingDiscard !== t.id){ pendingDiscard = t.id; toast('Clique de novo na lixeira para descartar (não entra no histórico).'); setTimeout(() => pendingDiscard = null, 3500); return; }
       S.open = S.open.filter(x => x.id !== t.id); S.sel = S.open[0]?.id || null; pendingDiscard = null;
       toast('Tarefa descartada.'); break;
+    case 'tpl-edit': tplEdit = {type:b.dataset.type, id:b.dataset.item}; render(); focusTplEdit(); return;
+    case 'tpl-cancel': tplEdit = null; break;
+    case 'tpl-save': saveTplEdit(); return;
+    case 'tpl-move': moveTplItem(b.dataset.type, b.dataset.item, +b.dataset.dir); break;
     case 'tpl-del': S.templates[b.dataset.type] = S.templates[b.dataset.type].filter(i => i.id !== b.dataset.item); break;
     case 'tpl-add': addTplItem(b.dataset.type); return;
-    case 'tpl-reset': S.templates[b.dataset.type] = defaultTemplate(b.dataset.type); toast(`${TYPE[b.dataset.type].name}: checklist padrão restaurado`); break;
+    case 'tpl-reset': tplEdit = null; S.templates[b.dataset.type] = defaultTemplate(b.dataset.type); toast(`${TYPE[b.dataset.type].name}: checklist padrão restaurado`); break;
     case 'clear-demo':
       S.history = S.history.filter(h => !h.demo); S.open = S.open.filter(t => !t.demo); S.sel = S.open[0]?.id || null;
       toast('Dados de exemplo removidos.'); break;
@@ -592,8 +657,14 @@ document.addEventListener('input', e => {
   const t = findTask(d.id); const it = t?.items.find(i => i.id === n);
   if(it){ it.note = e.target.value; save(); }
 });
+document.addEventListener('change', e => {
+  if(e.target.id !== 'te-sec') return;
+  const n = document.getElementById('te-newsec'); n.hidden = e.target.value !== '__new';
+  if(!n.hidden) n.focus();
+});
 document.addEventListener('keydown', e => {
-  if(e.key === 'Escape') closeModal();
+  if(e.key === 'Escape'){ closeModal(); if(tplEdit){ tplEdit = null; render(); } }
+  if(e.key === 'Enter' && (e.target.id === 'te-text' || e.target.id === 'te-newsec')){ e.preventDefault(); saveTplEdit(); return; }
   if(e.key === 'Enter' && document.getElementById('overlay').classList.contains('show') && e.target.tagName === 'INPUT'){ e.preventDefault(); createTask(); }
   if(e.key === 'Enter' && e.target.dataset?.addfor){ e.preventDefault(); addTplItem(e.target.dataset.addfor); }
 });
