@@ -41,6 +41,7 @@ const TYPES = [
     ['Antes de subir',[
       'Verificar o projeto (briefing, oferta e objetivo)',
       'Verificar se a planilha de criativos está preenchida corretamente',
+      'Verificar se tem criativos com observações (ex: rodar em data específica)',
       'Se for projeto novo, verificar se a configuração está correta na Hotmart']],
     ['Estrutura',[
       'Montar/conferir a estrutura da campanha (campanha, conjuntos e anúncios)',
@@ -48,12 +49,20 @@ const TYPES = [
       'Verificar se o orçamento está correto',
       'Verificar se o pixel e o evento de conversão estão corretos',
       'Verificar se todos os criativos foram subidos — se algum não puder subir, reportar']],
+    ['Configuração do anúncio',[
+      'Selecionar a página e o perfil do Instagram corretos',
+      'Conferir link de destino e UTMs',
+      'Desativar "vários anunciantes" e melhorias automáticas não aprovadas',
+      'Conferir a pré-visualização em todos os posicionamentos']],
     ['Rastreamento',[
       'Verificar se a página está com pixel instalado e marcando os eventos de conversão',
       'Verificar se o produto está com o pixel e o token validados',
       'Conferir as UTMs dos anúncios']],
     ['Publicação',[
+      'Reportar criativos que não puderam subir (e o motivo)',
+      'Ativar os anúncios e conferir se entraram em veiculação ou revisão',
       'Verificar se a campanha, os conjuntos e os anúncios estão ativos',
+      'Marcar as linhas como "Subido" na planilha',
       '(Se tiver data e horário definido) Criar tarefa no TARS para conferir se está rodando ou pausado']]
   ]},
   {id:'otimizacao', name:'Otimização diária', color:'#e2463f', sections:[
@@ -116,17 +125,48 @@ function newTask(type, name, client, link){
 }
 
 function seed(){
-  S = {templates:{}, open:[], history:[], sel:null, view:'andamento', period:30, tplv:2};
+  S = {templates:{}, open:[], history:[], sel:null, view:'andamento', period:30, tplv:3};
   TYPES.forEach(t => S.templates[t.id] = defaultTemplate(t.id));
   save();
 }
 
 /* Checklists salvos antes da seção "Publicação" em Teste de página e Teste de público */
 function migrate(){
-  if((S.tplv || 1) >= 2) return;
-  (S.templates.pagina || []).forEach(i => { if(i.text === 'Ativar e conferir a veiculação' && i.sec === 'Rastreamento') i.sec = 'Publicação'; });
-  (S.templates.publico || []).forEach(i => { if(i.sec === 'Montagem') i.sec = 'Publicação'; });
-  S.tplv = 2; save();
+  const v = S.tplv || 1;
+  if(v >= 3) return;
+  if(v < 2){
+    (S.templates.pagina || []).forEach(i => { if(i.text === 'Ativar e conferir a veiculação' && i.sec === 'Rastreamento') i.sec = 'Publicação'; });
+    (S.templates.publico || []).forEach(i => { if(i.sec === 'Montagem') i.sec = 'Publicação'; });
+  }
+  /* v3: "Subir campanha" ganha todos os itens de "Subir criativo" */
+  const list = S.templates.campanha;
+  if(list){
+    const place = (text, sec, rules) => {
+      if(list.some(i => i.text === text)) return;
+      let at = -1;
+      for(const [kind, val] of rules){
+        if(kind === 'after-text') at = list.findIndex(i => i.text === val) + 1;
+        else if(kind === 'after-sec'){ list.forEach((i, k) => { if(i.sec === val) at = k + 1; }); }
+        else if(kind === 'before-sec') at = list.findIndex(i => i.sec === val);
+        if(at > 0 || (kind === 'before-sec' && at === 0)) break;
+        at = -1;
+      }
+      list.splice(at < 0 ? list.length : at, 0, {id:uid(), sec, text});
+    };
+    const OBS = 'Verificar se tem criativos com observações (ex: rodar em data específica)';
+    const PAG = 'Selecionar a página e o perfil do Instagram corretos', UTM = 'Conferir link de destino e UTMs';
+    const VAR = 'Desativar "vários anunciantes" e melhorias automáticas não aprovadas';
+    const REP = 'Reportar criativos que não puderam subir (e o motivo)';
+    place(OBS, 'Antes de subir', [['after-text','Verificar se a planilha de criativos está preenchida corretamente'], ['after-sec','Antes de subir']]);
+    place(PAG, 'Configuração do anúncio', [['after-sec','Configuração do anúncio'], ['after-sec','Estrutura']]);
+    place(UTM, 'Configuração do anúncio', [['after-text',PAG]]);
+    place(VAR, 'Configuração do anúncio', [['after-text',UTM]]);
+    place('Conferir a pré-visualização em todos os posicionamentos', 'Configuração do anúncio', [['after-text',VAR]]);
+    place(REP, 'Publicação', [['before-sec','Publicação']]);
+    place('Ativar os anúncios e conferir se entraram em veiculação ou revisão', 'Publicação', [['after-text',REP]]);
+    place('Marcar as linhas como "Subido" na planilha', 'Publicação', [['after-text','Verificar se a campanha, os conjuntos e os anúncios estão ativos'], ['after-sec','Publicação']]);
+  }
+  S.tplv = 3; save();
 }
 
 S = load();
