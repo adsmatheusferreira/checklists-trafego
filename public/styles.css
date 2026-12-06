@@ -118,6 +118,27 @@ h1{font-family:var(--display);font-weight:400;font-size:46px;letter-spacing:.2px
 .empty h3{font-family:var(--display);font-weight:400;font-size:24px;text-transform:uppercase;margin:0 0 6px}
 .empty p{color:var(--muted);margin:0 0 18px}
 
+/* ---------- suspensa ---------- */
+.dh-r{align-items:center}
+.susp{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff6e8;border:1px solid #f0d4a4;border-radius:12px;padding:12px 14px;margin:-4px 0 18px}
+.susp-ic{width:34px;height:34px;border-radius:50%;background:var(--amber);color:#fff;display:grid;place-items:center;flex-shrink:0}
+.susp-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.susp-t b{font-weight:800;color:#7a4c08}
+.susp-t .s{font-size:12px;color:#94703a}
+.susp-in{flex:1 1 220px;min-width:0;border:1px solid #ecd2a6;border-radius:8px;padding:9px 11px;font-size:13px;background:#fff}
+.susp-in:focus{outline:2px solid var(--amber);outline-offset:-1px}
+.tag-susp{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#7a4c08;background:#fbe6c4;border-radius:5px;padding:1px 6px;vertical-align:1px}
+.trow.is-susp .ticon{opacity:.5}
+.trow.is-susp .bar i{background:var(--amber)}
+/* ---------- comentários ---------- */
+.comment{margin:6px 0 4px}
+.comment .opt{text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted);font-size:11.5px}
+.cbox{display:block;width:100%;margin-top:8px;border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;min-height:70px;resize:vertical;background:#fff;font-size:13.5px;line-height:1.45}
+.cbox:focus{outline:2px solid var(--primary);outline-offset:-1px}
+.hcomment{display:flex;gap:5px;align-items:flex-start;margin-top:5px;font-size:12px;font-weight:500;color:var(--ink-2);max-width:440px;white-space:pre-wrap;line-height:1.35}
+.hcomment svg{flex-shrink:0;margin-top:2px;color:var(--muted)}
+.hwait{display:block;font-size:11.5px;font-weight:700;color:var(--amber);margin-top:3px;white-space:nowrap}
+
 /* ---------- histórico ---------- */
 .hist-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .box{padding:22px 24px}
@@ -204,4 +225,4 @@ h1{font-family:var(--display);font-weight:400;font-size:46px;letter-spacing:.2px
 }
 @media (max-width:480px){.kpis{grid-template-columns:1fr}.meta{grid-template-columns:1fr}.typegrid{grid-template-columns:1fr}.seg button{padding:8px 10px}}
 /* iPhone: campos com fonte menor que 16px fazem a tela dar zoom ao tocar */
-@media (max-width:860px){.fields input,.tpl-add input,.tpl-add select,.note{font-size:16px}}
+@media (max-width:860px){.fields input,.tpl-add input,.tpl-add select,.note,.cbox,.susp-in{font-size:16px}}

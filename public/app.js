@@ -16,7 +16,9 @@ const UI = {
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
   trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>'
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  hourglass:'<path d="M5 22h14M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>',
+  comment:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
 };
 const svg = (p, s=18, sw=2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 
@@ -72,7 +74,8 @@ const TYPES = [
   {id:'pagina', name:'Teste de página', color:'#2a5bd7', sections:[
     ['Rastreamento',[
       'Conferir pixel instalado e disparando PageView',
-      'Testar os eventos de conversão',
+      'Testar os eventos de conversão']],
+    ['Publicação',[
       'Ativar e conferir a veiculação']]
   ]},
   {id:'publico', name:'Teste de público', color:'#2f8052', sections:[
@@ -80,7 +83,7 @@ const TYPES = [
       'Conferir o tamanho estimado do público',
       'Criar ou atualizar o público (personalizado, semelhante ou interesse)',
       'Conferir exclusões (compradores, leads e sobreposição)']],
-    ['Montagem',[
+    ['Publicação',[
       'Ativar e conferir a veiculação']],
     ['Registro',[
       'Registrar o teste na planilha de Registro de Testes de Públicos',
@@ -108,23 +111,34 @@ function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} 
 
 function newTask(type, name, client, link){
   return {id:uid(), type, name, client:client||'', link:link||'', created:Date.now(), acc:0, run:null,
+          comment:'', susp:null, waitAcc:0, wait:'', wasRun:false,
           items:S.templates[type].map(it => ({id:it.id, sec:it.sec, text:it.text, st:'todo', note:''}))};
 }
 
 function seed(){
-  S = {templates:{}, open:[], history:[], sel:null, view:'andamento', period:30};
+  S = {templates:{}, open:[], history:[], sel:null, view:'andamento', period:30, tplv:2};
   TYPES.forEach(t => S.templates[t.id] = defaultTemplate(t.id));
   save();
 }
 
+/* Checklists salvos antes da seção "Publicação" em Teste de página e Teste de público */
+function migrate(){
+  if((S.tplv || 1) >= 2) return;
+  (S.templates.pagina || []).forEach(i => { if(i.text === 'Ativar e conferir a veiculação' && i.sec === 'Rastreamento') i.sec = 'Publicação'; });
+  (S.templates.publico || []).forEach(i => { if(i.sec === 'Montagem') i.sec = 'Publicação'; });
+  S.tplv = 2; save();
+}
+
 S = load();
-if(!S || !S.templates) seed();
+if(!S || !S.templates) seed(); else migrate();
 
 /* =========================================================
    Utilidades
    ========================================================= */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const elapsed = t => t.acc + (t.run ? Date.now() - t.run : 0);
+const waited = t => (t.waitAcc || 0) + (t.susp ? Date.now() - t.susp : 0);
+const waitTxt = t => 'Suspensa há ' + (Date.now() - t.susp < 60000 ? 'menos de 1 min' : fmtDur(Date.now() - t.susp)) + (t.waitAcc ? ` · ${fmtDur(waited(t))} aguardando no total` : '');
 const pad = n => String(n).padStart(2, '0');
 function fmtClock(ms){ const s = Math.floor(ms/1000); return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`; }
 function fmtDur(ms){
@@ -188,22 +202,23 @@ function viewAndamento(){
     return kpis + `<div class="card empty"><h3>Nenhum checklist aberto</h3><p>Escolha o tipo de tarefa, dê um nome e o checklist padrão abre aqui.</p><button class="btn" data-act="new">+ Nova tarefa</button></div>`;
   }
   const t = S.open.find(x => x.id === S.sel) || S.open[0]; S.sel = t.id;
+  const nSusp = S.open.filter(o => o.susp).length;
   const rows = S.open.map(o => {
     const p = progress(o);
-    return `<div class="trow ${o.id===t.id?'on':''}" data-act="sel" data-id="${o.id}">
+    return `<div class="trow ${o.id===t.id?'on':''} ${o.susp?'is-susp':''}" data-act="sel" data-id="${o.id}">
       ${typeIcon(o.type)}
       <span class="tmain"><span class="tname">${esc(o.name)}</span>
-        <span class="ttype">${TYPE[o.type].name} · ${p.ok}/${p.tot}</span>
+        <span class="ttype">${o.susp ? '<span class="tag-susp">Suspensa</span> ' : ''}${TYPE[o.type].name} · ${p.ok}/${p.tot}</span>
         <span class="bar"><i style="width:${p.pct}%"></i></span></span>
       <span class="tside">
-        <button class="mini-play ${o.run?'run':''}" data-act="play" data-id="${o.id}" title="${o.run?'Pausar':'Iniciar'} cronômetro">${svg(o.run?UI.pause:UI.play, 12)}</button>
+        <button class="mini-play ${o.run?'run':''}" data-act="play" data-id="${o.id}" title="${o.susp?'Retomar tarefa':(o.run?'Pausar':'Iniciar')+' cronômetro'}">${svg(o.run?UI.pause:UI.play, 12)}</button>
         <span class="clock-sm ${o.run?'run':''}" data-timer="${o.id}">${fmtClock(elapsed(o))}</span>
       </span>
     </div>`;
   }).join('');
   return kpis + `<div class="work">
     <div class="card list">
-      <div class="list-h"><span class="lbl">Abertos agora</span><span class="muted" style="font-size:12px">${S.open.length} checklist${S.open.length>1?'s':''}</span></div>
+      <div class="list-h"><span class="lbl">Abertos agora</span><span class="muted" style="font-size:12px">${S.open.length} checklist${S.open.length>1?'s':''}${nSusp ? ` · ${nSusp} suspensa${nSusp>1?'s':''}` : ''}</span></div>
       ${rows}
       <button class="add-row" data-act="new">${svg(UI.plus,16)} Abrir outro checklist</button>
     </div>
@@ -213,6 +228,7 @@ function viewAndamento(){
 
 function vsInfo(t){
   const avg = typeAvg(t.type), el = elapsed(t);
+  if(t.susp) return {cls:'warn', txt:'Suspensa — cronômetro pausado'};
   if(!t.run && t.acc === 0) return {cls:'warn', txt:'Cronômetro parado — dê play para registrar o tempo'};
   if(!avg) return {cls:'', txt: t.run ? 'Rodando' : 'Pausado'};
   if(el > avg) return {cls:'warn', txt:`${fmtDur(el - avg)} acima da média (${fmtDur(avg)})`};
@@ -230,9 +246,17 @@ function detail(t){
     <div class="dh">
       ${typeIcon(t.type, 'lg')}
       <div><div class="lbl">${TYPE[t.type].name}</div><div class="who">${p.tot} itens no checklist</div></div>
-      <div class="dh-r"><button class="iconbtn" data-act="discard" data-id="${t.id}" title="Descartar checklist">${svg(UI.trash,16)}</button></div>
+      <div class="dh-r">
+        ${t.susp ? '' : `<button class="btn ghost sm" data-act="suspend" data-id="${t.id}" title="Pausa a tarefa enquanto espera uma validação">${svg(UI.hourglass,14)} Suspender</button>`}
+        <button class="iconbtn" data-act="discard" data-id="${t.id}" title="Descartar checklist">${svg(UI.trash,16)}</button></div>
     </div>
     <h2 class="dtitle">${esc(t.name)}</h2>
+    ${t.susp ? `<div class="susp">
+      <span class="susp-ic">${svg(UI.hourglass,18)}</span>
+      <div class="susp-t"><b>Suspensa · aguardando validação</b><span class="s" data-wait="${t.id}">${waitTxt(t)}</span></div>
+      <input class="susp-in" data-wait-reason="${t.id}" value="${esc(t.wait)}" placeholder="Aguardando o quê? (opcional)" autocomplete="off">
+      <button class="btn sm" data-act="resume" data-id="${t.id}">${svg(UI.play,12)} Retomar tarefa</button>
+    </div>` : ''}
     <div class="meta">
       <div><div class="lbl">Cronômetro</div>
         <div class="timer-row"><span class="big-clock" data-timer="${t.id}">${fmtClock(elapsed(t))}</span>
@@ -247,6 +271,10 @@ function detail(t){
         <div class="csec-h"><span class="lbl">${esc(s.name)}</span><span class="c">${s.items.filter(i=>i.st!=='todo').length}/${s.items.length}</span></div>
         ${s.items.map(it => itemRow(t, it)).join('')}
       </div>`).join('')}
+    </div>
+    <div class="comment">
+      <label class="lbl" for="c-${t.id}">Comentários <span class="opt">(opcional)</span></label>
+      <textarea class="cbox" id="c-${t.id}" data-comment="${t.id}" placeholder="Anotações sobre a tarefa: combinados com o cliente, links, o que ficou para depois…">${esc(t.comment)}</textarea>
     </div>
     <div class="dfoot">
       <span class="s">${p.tot - p.ok ? `Faltam ${p.tot - p.ok} ite${p.tot-p.ok===1?'m':'ns'} — marque como feito, N/A ou reporte` : 'Tudo conferido. Pode concluir.'}</span>
@@ -297,9 +325,9 @@ function viewHistorico(){
     </tr>`;
   }).join('');
   const rows = H.slice(0, 60).map(h => `<tr>
-      <td><span class="tcell" style="font-weight:600">${typeIcon(h.type)}<span><b>${esc(h.name)}</b>${h.demo?'<span class="demo-tag">EXEMPLO</span>':''}<br><span class="muted" style="font-size:12px">${TYPE[h.type].name}</span></span></span></td>
+      <td><span class="tcell" style="font-weight:600">${typeIcon(h.type)}<span><b>${esc(h.name)}</b>${h.demo?'<span class="demo-tag">EXEMPLO</span>':''}<br><span class="muted" style="font-size:12px">${TYPE[h.type].name}</span>${h.comment ? `<span class="hcomment">${svg(UI.comment,12)}<span>${esc(h.comment)}</span></span>` : ''}</span></span></td>
       <td>${fmtDate(h.end)}</td>
-      <td class="num"><b>${h.dur ? fmtDur(h.dur) : '<span class="muted">sem cronômetro</span>'}</b></td>
+      <td class="num"><b>${h.dur ? fmtDur(h.dur) : '<span class="muted">sem cronômetro</span>'}</b>${h.wait ? `<span class="hwait" title="${esc(h.waitReason || 'Tempo suspensa, aguardando validação')}">+ ${fmtDur(h.wait)} suspensa</span>` : ''}</td>
       <td class="num">${h.done}/${h.total}${h.na ? ` <span class="muted">· ${h.na} N/A</span>` : ''}</td>
       <td>${h.issues.length ? h.issues.map(i => `<span class="chip-issue" title="${esc(i.text)}">${svg(UI.alert,13)}${esc(i.note || i.text)}</span>`).join('<br>') : '<span class="muted">—</span>'}</td>
     </tr>`).join('');
@@ -393,6 +421,17 @@ function toggleTimer(t){
   if(t.run){ t.acc += Date.now() - t.run; t.run = null; }
   else t.run = Date.now();
 }
+/* Suspender: pausa o cronômetro e conta à parte o tempo esperando validação */
+function suspend(t){
+  t.wasRun = !!t.run;
+  if(t.run) toggleTimer(t);
+  t.susp = Date.now();
+}
+function resume(t, startTimer){
+  if(!t.susp) return;
+  t.waitAcc = waited(t); t.susp = null;
+  if(startTimer && !t.run) t.run = Date.now();
+}
 function conclude(t){
   const pending = t.items.filter(i => i.st === 'todo');
   if(pending.length){
@@ -408,11 +447,13 @@ function conclude(t){
     const ta = document.querySelector(`[data-note="${noNote.id}"]`); ta?.focus(); ta?.scrollIntoView({behavior:'smooth', block:'center'});
     return;
   }
+  resume(t, false);
   if(t.run) toggleTimer(t);
   const dur = t.acc;
   S.history.push({id:t.id, type:t.type, name:t.name, client:t.client, link:t.link, start:t.created, end:Date.now(), dur,
     total:t.items.length, done:t.items.filter(i => i.st==='done').length, na:t.items.filter(i => i.st==='na').length,
-    issues:t.items.filter(i => i.st==='issue').map(i => ({text:i.text, note:i.note})), demo:!!t.demo});
+    issues:t.items.filter(i => i.st==='issue').map(i => ({text:i.text, note:i.note})), demo:!!t.demo,
+    comment:(t.comment || '').trim(), wait:t.waitAcc || 0, waitReason:(t.wait || '').trim()});
   S.open = S.open.filter(x => x.id !== t.id);
   S.sel = S.open[0]?.id || null;
   save(); render();
@@ -439,7 +480,22 @@ document.addEventListener('click', e => {
     case 'view': S.view = b.dataset.v; break;
     case 'period': S.period = +b.dataset.v; break;
     case 'sel': S.sel = b.dataset.id; break;
-    case 'play': if(t) toggleTimer(t); break;
+    case 'play':
+      if(!t) return;
+      if(t.susp){ resume(t, true); toast('Tarefa retomada · cronômetro rodando'); }
+      else toggleTimer(t);
+      break;
+    case 'suspend':
+      if(!t) return;
+      suspend(t); save(); render();
+      document.querySelector(`[data-wait-reason="${t.id}"]`)?.focus();
+      toast('Tarefa suspensa · cronômetro pausado até você retomar');
+      return;
+    case 'resume':
+      if(!t) return;
+      resume(t, t.wasRun);
+      toast(t.run ? 'Tarefa retomada · cronômetro rodando' : 'Tarefa retomada');
+      break;
     case 'toggle': if(it) it.st = it.st === 'done' ? 'todo' : 'done'; break;
     case 'na': if(it) it.st = it.st === 'na' ? 'todo' : 'na'; break;
     case 'issue':
@@ -474,8 +530,11 @@ function addTplItem(type){
 }
 
 document.addEventListener('input', e => {
-  const n = e.target.dataset?.note; if(!n) return;
-  const t = findTask(e.target.dataset.id); const it = t?.items.find(i => i.id === n);
+  const d = e.target.dataset || {};
+  if(d.comment){ const t = findTask(d.comment); if(t){ t.comment = e.target.value; save(); } return; }
+  if(d.waitReason){ const t = findTask(d.waitReason); if(t){ t.wait = e.target.value; save(); } return; }
+  const n = d.note; if(!n) return;
+  const t = findTask(d.id); const it = t?.items.find(i => i.id === n);
   if(it){ it.note = e.target.value; save(); }
 });
 document.addEventListener('keydown', e => {
@@ -488,6 +547,7 @@ document.addEventListener('keydown', e => {
 setInterval(() => {
   document.querySelectorAll('[data-timer]').forEach(el => { const t = findTask(el.dataset.timer); if(t) el.textContent = fmtClock(elapsed(t)); });
   document.querySelectorAll('[data-vs]').forEach(el => { const t = findTask(el.dataset.vs); if(t){ const v = vsInfo(t); el.textContent = v.txt; el.className = 's ' + v.cls; } });
+  document.querySelectorAll('[data-wait]').forEach(el => { const t = findTask(el.dataset.wait); if(t?.susp) el.textContent = waitTxt(t); });
 }, 1000);
 
 render();

@@ -3,6 +3,8 @@
 Checklists para as tarefas de tráfego pago (subir criativo, subir campanha, otimização diária, teste de página, teste de público e distribuição de conteúdo), com cronômetro por tarefa e histórico de tempos.
 
 - **Em andamento:** cada tarefa aberta tem o seu checklist e o seu cronômetro. Cada item pode ser marcado como feito, N/A ou reportado. Um item reportado pede uma descrição do que aconteceu. A tarefa só é concluída quando todos os itens estiverem resolvidos.
+  - **Comentários (opcional):** campo livre no fim de cada tarefa. O comentário aparece junto da tarefa no histórico.
+  - **Suspender:** para tarefas que estão esperando uma validação. O cronômetro pausa, a tarefa ganha a etiqueta "Suspensa" e dá para anotar o que está sendo aguardado. O tempo suspensa é contado à parte e aparece no histórico ("+ 25 min suspensa"), sem entrar na duração da tarefa. **Retomar tarefa** volta ao ponto em que estava.
 - **Histórico:** tarefas concluídas, tempo médio por tipo, tendência (mais rápido ou mais lento) e ocorrências reportadas, em 30 dias, 90 dias ou todo o período.
 - **Checklists padrão:** os itens de cada tipo podem ser editados. As mudanças valem para as próximas tarefas abertas.
 
